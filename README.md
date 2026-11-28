@@ -2,6 +2,8 @@
 
 A webapp to control [Roon](https://roon.app) on Linux.
 
+![Roon Player web UI: zones, now playing, volume, search and play queue](screenshot.png)
+
 `roon-player` is a single Go binary that runs on a Linux desktop with a USB DAC.
 It does two jobs:
 
