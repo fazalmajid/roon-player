@@ -1,0 +1,194 @@
+{{define "browse"}}
+{{if not .Authorized}}
+  <div class="notice-banner">
+    <div>
+      <strong>Authorize Queue &amp; Search in Roon:</strong>
+      Open <strong>Roon &rarr; Settings &rarr; Extensions</strong> and click <strong>Enable</strong> next to <strong>Roon Web Player</strong> (`com.local.roon.webplayer.v2`) to grant Search &amp; Queue permissions.
+    </div>
+  </div>
+{{else}}
+  {{if .Message}}
+    <div class="browse-toast {{if .IsError}}err{{end}}">
+      {{.Message}}
+    </div>
+  {{end}}
+
+  {{if .Result}}
+    <div class="browse-level-bar">
+      <div class="browse-level-info">
+        <span class="browse-level-title">{{.Result.List.Title}}</span>
+        {{if .Result.List.Subtitle}}
+          <span class="browse-level-sub">{{.Result.List.Subtitle}}</span>
+        {{end}}
+      </div>
+      {{if gt .Result.List.Level 0}}
+        <button
+          class="btn"
+          hx-post="/api/browse/back"
+          hx-target="#browse-results"
+          hx-swap="innerHTML">
+          &larr; Back
+        </button>
+      {{end}}
+    </div>
+
+    {{if .Result.Items}}
+      <div class="browse-items-grid">
+        {{range .Result.Items}}
+          {{if eq .Hint "header"}}
+            <div class="browse-section-header">{{.Title}}</div>
+          {{else}}
+            <div class="browse-item-row">
+              <button
+                class="browse-item-main"
+                hx-post="/api/browse/item"
+                hx-vals='{"item_key": "{{.ItemKey}}"}'
+                hx-target="#browse-results"
+                hx-swap="innerHTML">
+                <div class="browse-item-thumb">
+                  {{if .ImageKey}}
+                    <img src="/api/image?key={{.ImageKey}}&scale=fit&width=100&height=100" alt="" loading="lazy">
+                  {{else}}
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                      <circle cx="12" cy="12" r="9"/>
+                      <circle cx="12" cy="12" r="2.5"/>
+                    </svg>
+                  {{end}}
+                </div>
+                <div class="browse-item-text">
+                  <div class="browse-item-title">{{.Title}}</div>
+                  {{if .Subtitle}}
+                    <div class="browse-item-subtitle">{{.Subtitle}}</div>
+                  {{end}}
+                </div>
+              </button>
+
+              {{if ne .ItemKey ""}}
+                <div class="browse-item-actions">
+                  {{if eq .Hint "action"}}
+                    <button
+                      class="btn btn-primary btn-sm"
+                      hx-post="/api/browse/item"
+                      hx-vals='{"item_key": "{{.ItemKey}}"}'
+                      hx-target="#browse-results"
+                      hx-swap="innerHTML">
+                      {{.Title}}
+                    </button>
+                  {{else if isCategoryFolder .}}
+                    <button
+                      class="btn btn-sm"
+                      hx-post="/api/browse/item"
+                      hx-vals='{"item_key": "{{.ItemKey}}"}'
+                      hx-target="#browse-results"
+                      hx-swap="innerHTML">
+                      View &rarr;
+                    </button>
+                  {{else}}
+                    <button
+                      class="btn btn-primary btn-sm"
+                      title="Play Now"
+                      hx-post="/api/browse/play"
+                      hx-vals='{"item_key": "{{.ItemKey}}"}'
+                      hx-target="#browse-results"
+                      hx-swap="innerHTML">
+                      &#9654; Play
+                    </button>
+                  {{end}}
+                </div>
+              {{end}}
+            </div>
+          {{end}}
+        {{end}}
+      </div>
+    {{else}}
+      <div class="bridge-detail">No matching results found.</div>
+    {{end}}
+  {{else}}
+    <div class="bridge-detail">
+      Type a query above and press <strong>Enter</strong> to search across all tracks, albums, artists, and composers.
+    </div>
+  {{end}}
+{{end}}
+{{end}}
+
+{{define "queue"}}
+<section id="queue-container" class="card queue-card" hx-swap-oob="true">
+  <div class="card-title">
+    <span>
+      Play Queue
+      {{if .ActiveZone}}
+        &mdash; {{.ActiveZone.DisplayName}}
+      {{end}}
+      ({{len .Queue}} tracks)
+    </span>
+    {{if and .ActiveZone .ActiveZone.QueueTimeRemain}}
+      <span>Remaining: {{formatTime (roundFloat .ActiveZone.QueueTimeRemain)}}</span>
+    {{end}}
+  </div>
+
+  {{if not .QueueSupported}}
+    <div class="notice-banner">
+      <div>
+        <strong>Authorize Queue Access in Roon:</strong>
+        Click <strong>Enable</strong> next to <strong>Roon Web Player</strong> (`com.local.roon.webplayer.v2`) in <strong>Roon &rarr; Settings &rarr; Extensions</strong> to view and jump through the play queue.
+      </div>
+    </div>
+  {{else if .Queue}}
+    <div class="queue-list">
+      {{range $idx, $item := .Queue}}
+        <button
+          class="queue-item {{if eq $idx 0}}current{{end}}"
+          title="Play from this track"
+          hx-post="/api/queue/play"
+          hx-vals='{"zone_id": "{{$.SelectedZoneID}}", "queue_item_id": "{{$item.QueueItemID}}"}'
+          hx-target="#player-container"
+          hx-swap="innerHTML">
+          <span class="queue-index">{{if eq $idx 0}}&#9654;{{else}}{{add $idx 1}}{{end}}</span>
+          <div class="queue-thumb">
+            {{if $item.ImageKey}}
+              <img src="/api/image?key={{$item.ImageKey}}&scale=fit&width=96&height=96" alt="" loading="lazy">
+            {{else}}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <circle cx="12" cy="12" r="9"/>
+                <circle cx="12" cy="12" r="2.5"/>
+              </svg>
+            {{end}}
+          </div>
+          <div class="queue-meta">
+            <div class="queue-title">
+              {{if and $item.ThreeLine $item.ThreeLine.Line1}}
+                {{$item.ThreeLine.Line1}}
+              {{else if and $item.TwoLine $item.TwoLine.Line1}}
+                {{$item.TwoLine.Line1}}
+              {{else if and $item.OneLine $item.OneLine.Line1}}
+                {{$item.OneLine.Line1}}
+              {{else}}
+                Track #{{$item.QueueItemID}}
+              {{end}}
+            </div>
+            <div class="queue-artist">
+              {{if and $item.ThreeLine $item.ThreeLine.Line2}}
+                {{$item.ThreeLine.Line2}}
+              {{else if and $item.TwoLine $item.TwoLine.Line2}}
+                {{$item.TwoLine.Line2}}
+              {{end}}
+              {{if and $item.ThreeLine $item.ThreeLine.Line3}}
+                &bull; {{$item.ThreeLine.Line3}}
+              {{end}}
+            </div>
+          </div>
+          <div class="queue-duration">
+            {{if $item.Length}}
+              {{formatTime (roundFloat $item.Length)}}
+            {{end}}
+          </div>
+        </button>
+      {{end}}
+    </div>
+  {{else}}
+    <div class="bridge-detail">
+      The play queue for this zone is currently empty. Use the Search panel above to play music.
+    </div>
+  {{end}}
+</section>
+{{end}}

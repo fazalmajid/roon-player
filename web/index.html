@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Roon Player</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/htmx.min.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <div id="ambient-bg" class="ambient-bg"></div>
+  <div class="app-shell">
+    <div id="player-container">
+      {{template "player" .}}
+    </div>
+
+    <!-- Unified Search Section -->
+    <section id="browse-section" class="card browse-card">
+      <div class="browse-header">
+        <div>
+          <div class="card-title" style="margin-bottom: 2px;">Search Music</div>
+          <div class="browse-subtitle">Search tracks, albums, artists, and composers across your entire Roon Library &amp; Qobuz</div>
+        </div>
+      </div>
+
+      <form
+        class="search-bar"
+        hx-post="/api/browse/search"
+        hx-target="#browse-results"
+        hx-swap="innerHTML">
+        <input
+          class="input-field search-input"
+          type="search"
+          name="query"
+          placeholder="Search everything (tracks, albums, artists, composers)..."
+          autocomplete="off">
+        <button class="btn btn-primary" type="submit">Search</button>
+      </form>
+
+      <div id="browse-results" class="browse-results">
+        {{template "browse" .Browse}}
+      </div>
+    </section>
+
+    <!-- Play Queue Section at the Bottom of the UI -->
+    {{template "queue" .}}
+  </div>
+</body>
+</html>

@@ -1,0 +1,500 @@
+{{define "player"}}
+<header class="top-bar">
+  <div class="brand">
+    <div class="brand-logo">R</div>
+    <div>
+      <div class="brand-title">Roon Player</div>
+      <div class="brand-subtitle">Bridge &amp; Transport Controller</div>
+    </div>
+  </div>
+
+  <div class="status-pills">
+    {{if .Paired}}
+      <div class="pill ok" title="Paired with Roon Core at {{.Core.Host}}:{{.Core.Port}}">
+        <span class="pill-dot"></span>
+        <span>Core: {{.Core.DisplayName}} ({{.Core.Host}}:{{.Core.Port}})</span>
+      </div>
+    {{else if .Core}}
+      <div class="pill warn" title="Connected to {{.Core.DisplayName}} ({{.Core.Host}}:{{.Core.Port}}) — click Enable in Roon Settings -> Extensions">
+        <span class="pill-dot"></span>
+        <span>Found {{.Core.DisplayName}} ({{.Core.Host}}:{{.Core.Port}}) &mdash; Click Enable in Roon</span>
+      </div>
+    {{else}}
+      <div class="pill warn" title="Searching for Roon Core via SOOD multicast">
+        <span class="pill-dot"></span>
+        <span>Searching for Roon Core...</span>
+      </div>
+    {{end}}
+
+    {{if .StreamQuality.Available}}
+      <div class="pill {{if .StreamQuality.Active}}ok{{end}}" title="Audio Stream Quality">
+        <span class="pill-dot"></span>
+        <span>{{.StreamQuality.Summary}}</span>
+      </div>
+    {{end}}
+
+    {{if .Bridge.Active}}
+      <div class="pill ok" title="{{.Bridge.Message}}">
+        <span class="pill-dot"></span>
+        <span>RoonBridge: Active{{if .Bridge.XCoreID}} (xCORE #{{.Bridge.XCoreID}}){{end}}</span>
+      </div>
+    {{else if .Bridge.Error}}
+      <div class="pill err" title="{{.Bridge.Error}}">
+        <span class="pill-dot"></span>
+        <span>RoonBridge: Error</span>
+      </div>
+    {{else}}
+      <div class="pill warn" title="{{.Bridge.Message}}">
+        <span class="pill-dot"></span>
+        <span>RoonBridge: Off</span>
+      </div>
+    {{end}}
+
+    <button
+      class="btn btn-danger"
+      hx-post="/api/quit"
+      hx-swap="none"
+      onclick="setTimeout(() => { document.body.innerHTML = '<div style=\'display:flex;height:100vh;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:#f3f5f9;font-family:sans-serif;\'><h2>Roon Player Stopped</h2><p style=\'color:#9aa4b8;\'>RoonBridge has been disabled and PipeWire profile restored. You may close this window.</p></div>'; }, 250);"
+      title="Disable RoonBridge and shut down server">
+      Quit &amp; Disable Bridge
+    </button>
+  </div>
+</header>
+
+<div class="player-grid" style="margin-top: 20px;">
+  <!-- Sidebar: Zones & RoonBridge Control -->
+  <aside class="sidebar">
+    <div class="card">
+      <div class="card-title">
+        <span>Zones ({{len .Zones}})</span>
+      </div>
+      {{if .Zones}}
+        <div class="zone-list">
+          {{range .Zones}}
+            <button
+              class="zone-item {{if eq .ZoneID $.SelectedZoneID}}active{{end}}"
+              hx-post="/api/select-zone"
+              hx-vals='{"zone_id": "{{.ZoneID}}"}'
+              hx-target="#player-container"
+              hx-swap="innerHTML">
+              <div class="zone-item-header">
+                <span class="zone-name">{{.DisplayName}}</span>
+                <span class="zone-state {{.State}}">{{.State}}</span>
+              </div>
+              <div class="zone-track">
+                {{if and .NowPlaying .NowPlaying.OneLine .NowPlaying.OneLine.Line1}}
+                  {{.NowPlaying.OneLine.Line1}}
+                {{else}}
+                  Nothing playing
+                {{end}}
+              </div>
+            </button>
+          {{end}}
+        </div>
+      {{else}}
+        <div class="bridge-detail">
+          {{if .Paired}}
+            No active audio zones found on this Roon Core.
+          {{else if .Core}}
+            Connected to <strong>{{.Core.DisplayName}}</strong> ({{.Core.Host}}:{{.Core.Port}}). Authorize the extension in Roon to load zones.
+          {{else}}
+            Searching for Roon Core on local network...
+          {{end}}
+        </div>
+      {{end}}
+    </div>
+
+    {{if .Core}}
+      <div class="card">
+        <div class="card-title">
+          <span>Roon Core</span>
+        </div>
+        <div class="bridge-detail">
+          <div><strong>Name:</strong> {{.Core.DisplayName}}</div>
+          <div><strong>Version:</strong> {{.Core.DisplayVersion}}</div>
+          {{if .Core.Host}}
+            <div><strong>Address:</strong> {{.Core.Host}}:{{.Core.Port}}</div>
+          {{end}}
+          <div style="margin-top:6px;">
+            <strong>Status:</strong>
+            {{if .Paired}}
+              <span style="color: var(--success);">Authorized &amp; Paired</span>
+            {{else}}
+              <span style="color: var(--warning);">Awaiting Authorization in Roon</span>
+            {{end}}
+          </div>
+        </div>
+      </div>
+    {{end}}
+
+    <div class="card">
+      <div class="card-title">
+        <span>RoonBridge (xCORE USB)</span>
+      </div>
+      <div class="bridge-detail">{{.Bridge.Message}}</div>
+      {{if .StreamQuality.Available}}
+        <div class="bridge-detail" style="margin-top:4px;"><strong>Stream:</strong> {{.StreamQuality.Summary}}</div>
+      {{end}}
+      {{if .Bridge.Error}}
+        <div class="bridge-error">{{.Bridge.Error}}</div>
+      {{end}}
+      <div class="bridge-actions">
+        <button
+          class="btn {{if not .Bridge.Active}}btn-primary{{end}}"
+          hx-post="/api/bridge"
+          hx-vals='{"mode": "on"}'
+          hx-target="#player-container"
+          hx-swap="innerHTML">
+          Enable Bridge
+        </button>
+        <button
+          class="btn"
+          hx-post="/api/bridge"
+          hx-vals='{"mode": "off"}'
+          hx-target="#player-container"
+          hx-swap="innerHTML">
+          Disable Bridge
+        </button>
+      </div>
+    </div>
+
+    {{if not .Core}}
+      <div class="card">
+        <div class="card-title">
+          <span>Manual Core Connect</span>
+        </div>
+        <div class="bridge-detail">
+          Auto-discovery via SOOD UDP multicast is running. If your Roon Core is on another subnet, connect directly:
+        </div>
+        <form
+          class="connect-form"
+          hx-post="/api/connect"
+          hx-target="#player-container"
+          hx-swap="innerHTML">
+          <input class="input-field" type="text" name="host" placeholder="Core IP (e.g. 10.0.4.23)" required style="flex:1;min-width:120px;">
+          <input class="input-field" type="text" name="port" placeholder="Port (9330)" value="9330" required style="width:90px;">
+          <button class="btn btn-primary" type="submit">Connect</button>
+        </form>
+      </div>
+    {{end}}
+  </aside>
+
+  <!-- Main Stage: Now Playing, Transport & Volume -->
+  <main class="main-stage">
+    {{if .ActiveZone}}
+      {{$z := .ActiveZone}}
+      <div
+        id="np-data"
+        data-zone-id="{{$z.ZoneID}}"
+        data-state="{{$z.State}}"
+        data-image-key="{{if $z.NowPlaying}}{{$z.NowPlaying.ImageKey}}{{end}}"
+        style="display:none;"></div>
+
+      <section class="card now-playing-card">
+        <div class="np-top">
+          <div class="artwork-wrap">
+            {{if and $z.NowPlaying $z.NowPlaying.ImageKey}}
+              <img
+                src="/api/image?key={{$z.NowPlaying.ImageKey}}&scale=fit&width=600&height=600"
+                alt="Album Artwork">
+            {{else}}
+              <svg class="artwork-placeholder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <circle cx="12" cy="12" r="10"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            {{end}}
+          </div>
+
+          <div class="np-meta">
+            <div class="np-badges">
+              <span class="badge {{$z.State}}">{{$z.State}}</span>
+              <span class="badge">{{$z.DisplayName}}</span>
+              {{if .StreamQuality.Available}}
+                <span class="badge quality-badge" title="Signal Path / Stream Format">
+                  {{.StreamQuality.Summary}}
+                </span>
+              {{end}}
+            </div>
+
+            {{if $z.NowPlaying}}
+              <h1 class="track-title">
+                {{if and $z.NowPlaying.ThreeLine $z.NowPlaying.ThreeLine.Line1}}
+                  {{$z.NowPlaying.ThreeLine.Line1}}
+                {{else if and $z.NowPlaying.TwoLine $z.NowPlaying.TwoLine.Line1}}
+                  {{$z.NowPlaying.TwoLine.Line1}}
+                {{else if and $z.NowPlaying.OneLine $z.NowPlaying.OneLine.Line1}}
+                  {{$z.NowPlaying.OneLine.Line1}}
+                {{else}}
+                  Unknown Track
+                {{end}}
+              </h1>
+              <div class="track-artist">
+                {{if and $z.NowPlaying.ThreeLine $z.NowPlaying.ThreeLine.Line2}}
+                  {{$z.NowPlaying.ThreeLine.Line2}}
+                {{else if and $z.NowPlaying.TwoLine $z.NowPlaying.TwoLine.Line2}}
+                  {{$z.NowPlaying.TwoLine.Line2}}
+                {{end}}
+              </div>
+              <div class="track-album">
+                {{if and $z.NowPlaying.ThreeLine $z.NowPlaying.ThreeLine.Line3}}
+                  {{$z.NowPlaying.ThreeLine.Line3}}
+                {{end}}
+              </div>
+            {{else}}
+              <h1 class="track-title">No Track Playing</h1>
+              <div class="track-artist">Select music below or press Play to resume queue</div>
+            {{end}}
+          </div>
+        </div>
+
+        <!-- Seek Bar -->
+        <div class="seek-container">
+          <input
+            id="seek-slider"
+            class="seek-slider"
+            type="range"
+            min="0"
+            max="{{.SeekLength}}"
+            step="1"
+            value="{{.SeekPosition}}"
+            data-zone-id="{{$z.ZoneID}}"
+            {{if not $z.IsSeekAllowed}}disabled{{end}}>
+          <div class="seek-times">
+            <span id="seek-current">{{formatTime .SeekPosition}}</span>
+            <span id="seek-duration">{{formatTime .SeekLength}}</span>
+          </div>
+        </div>
+
+        <!-- Transport Controls -->
+        <div class="transport-row">
+          <div class="transport-group">
+            <!-- Shuffle -->
+            {{$shuffle := and $z.Settings $z.Settings.Shuffle}}
+            <button
+              class="icon-btn {{if $shuffle}}active{{end}}"
+              title="Toggle Shuffle"
+              hx-post="/api/settings"
+              hx-vals='{"zone_id": "{{$z.ZoneID}}", "setting": "shuffle", "value": "{{if $shuffle}}false{{else}}true{{end}}"}'
+              hx-target="#player-container"
+              hx-swap="innerHTML">
+              <svg viewBox="0 0 24 24">
+                <path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/>
+              </svg>
+            </button>
+
+            <!-- Loop -->
+            {{$loop := ""}}
+            {{if $z.Settings}}{{$loop = $z.Settings.Loop}}{{end}}
+            <button
+              class="icon-btn {{if and (ne $loop "") (ne $loop "disabled")}}active{{end}}"
+              title="Cycle Loop Mode ({{if $loop}}{{$loop}}{{else}}disabled{{end}})"
+              hx-post="/api/settings"
+              hx-vals='{"zone_id": "{{$z.ZoneID}}", "setting": "loop", "value": "next"}'
+              hx-target="#player-container"
+              hx-swap="innerHTML">
+              <svg viewBox="0 0 24 24">
+                <path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/>
+              </svg>
+              {{if eq $loop "loop_one"}}
+                <span class="loop-one-badge">1</span>
+              {{end}}
+            </button>
+          </div>
+
+          <div class="transport-group">
+            <!-- Previous -->
+            <button
+              class="icon-btn"
+              title="Previous Track"
+              {{if not $z.IsPreviousAllowed}}disabled{{end}}
+              hx-post="/api/control"
+              hx-vals='{"zone_id": "{{$z.ZoneID}}", "control": "previous"}'
+              hx-target="#player-container"
+              hx-swap="innerHTML">
+              <svg viewBox="0 0 24 24">
+                <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/>
+              </svg>
+            </button>
+
+            <!-- Play / Pause -->
+            <button
+              id="btn-playpause"
+              class="icon-btn play-btn"
+              title="{{if eq $z.State "playing"}}Pause{{else}}Play{{end}}"
+              {{if and (not $z.IsPlayAllowed) (not $z.IsPauseAllowed)}}disabled{{end}}
+              hx-post="/api/control"
+              hx-vals='{"zone_id": "{{$z.ZoneID}}", "control": "playpause"}'
+              hx-target="#player-container"
+              hx-swap="innerHTML">
+              {{if eq $z.State "playing"}}
+                <svg viewBox="0 0 24 24">
+                  <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+                </svg>
+              {{else}}
+                <svg viewBox="0 0 24 24">
+                  <path d="M8 5v14l11-7z"/>
+                </svg>
+              {{end}}
+            </button>
+
+            <!-- Stop -->
+            <button
+              class="icon-btn"
+              title="Stop"
+              hx-post="/api/control"
+              hx-vals='{"zone_id": "{{$z.ZoneID}}", "control": "stop"}'
+              hx-target="#player-container"
+              hx-swap="innerHTML">
+              <svg viewBox="0 0 24 24">
+                <path d="M6 6h12v12H6z"/>
+              </svg>
+            </button>
+
+            <!-- Next -->
+            <button
+              class="icon-btn"
+              title="Next Track"
+              {{if not $z.IsNextAllowed}}disabled{{end}}
+              hx-post="/api/control"
+              hx-vals='{"zone_id": "{{$z.ZoneID}}", "control": "next"}'
+              hx-target="#player-container"
+              hx-swap="innerHTML">
+              <svg viewBox="0 0 24 24">
+                <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/>
+              </svg>
+            </button>
+          </div>
+
+          <div class="transport-group">
+            <!-- Roon Radio -->
+            {{$radio := and $z.Settings $z.Settings.AutoRadio}}
+            <button
+              class="btn {{if $radio}}btn-primary{{end}}"
+              title="Toggle Roon Radio when queue ends"
+              hx-post="/api/settings"
+              hx-vals='{"zone_id": "{{$z.ZoneID}}", "setting": "auto_radio", "value": "{{if $radio}}false{{else}}true{{end}}"}'
+              hx-target="#player-container"
+              hx-swap="innerHTML">
+              Radio: {{if $radio}}On{{else}}Off{{end}}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Outputs / Volume Card -->
+      <section class="card">
+        <div class="card-title">
+          <span>Zone Outputs &amp; Volume</span>
+        </div>
+        {{if $z.Outputs}}
+          <div class="outputs-list">
+            {{range $z.Outputs}}
+              <div class="output-row">
+                <div class="output-info">
+                  <span class="output-name">{{.DisplayName}}</span>
+                  {{if .Volume}}
+                    <span class="output-vol-label" id="vol-label-{{.OutputID}}">
+                      {{if .Volume.IsMuted}}
+                        Muted ({{formatVolume .Volume}})
+                      {{else}}
+                        {{formatVolume .Volume}}
+                      {{end}}
+                    </span>
+                  {{else}}
+                    <span class="output-vol-label">Fixed Volume</span>
+                  {{end}}
+                </div>
+
+                {{if .Volume}}
+                  <div class="volume-controls">
+                    <button
+                      class="icon-btn {{if .Volume.IsMuted}}active{{end}}"
+                      title="{{if .Volume.IsMuted}}Unmute{{else}}Mute{{end}}"
+                      hx-post="/api/mute"
+                      hx-vals='{"output_id": "{{.OutputID}}", "how": "{{if .Volume.IsMuted}}unmute{{else}}mute{{end}}"}'
+                      hx-target="#player-container"
+                      hx-swap="innerHTML">
+                      {{if .Volume.IsMuted}}
+                        <svg viewBox="0 0 24 24">
+                          <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
+                        </svg>
+                      {{else}}
+                        <svg viewBox="0 0 24 24">
+                          <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+                        </svg>
+                      {{end}}
+                    </button>
+
+                    <button
+                      class="btn"
+                      title="Volume Down"
+                      hx-post="/api/volume"
+                      hx-vals='{"output_id": "{{.OutputID}}", "how": "relative_step", "value": "-1"}'
+                      hx-target="#player-container"
+                      hx-swap="innerHTML">
+                      &minus;
+                    </button>
+
+                    {{if and .Volume.Min .Volume.Max .Volume.Value}}
+                      <input
+                        class="vol-slider"
+                        type="range"
+                        min="{{derefFloat .Volume.Min 0}}"
+                        max="{{derefFloat .Volume.Max 100}}"
+                        step="{{derefFloat .Volume.Step 1}}"
+                        value="{{derefFloat .Volume.Value 0}}"
+                        data-output-id="{{.OutputID}}"
+                        data-label-id="vol-label-{{.OutputID}}"
+                        data-unit="{{if eq .Volume.Type "db"}}dB{{end}}">
+                    {{end}}
+
+                    <button
+                      class="btn"
+                      title="Volume Up"
+                      hx-post="/api/volume"
+                      hx-vals='{"output_id": "{{.OutputID}}", "how": "relative_step", "value": "1"}'
+                      hx-target="#player-container"
+                      hx-swap="innerHTML">
+                      +
+                    </button>
+                  </div>
+                {{end}}
+              </div>
+            {{end}}
+          </div>
+        {{else}}
+          <div class="bridge-detail">No outputs reported for this zone.</div>
+        {{end}}
+      </section>
+    {{else}}
+      <section class="card empty-state">
+        {{if .Paired}}
+          <div class="empty-title">Connected to {{.Core.DisplayName}}</div>
+          <div class="empty-desc">
+            No active Roon zones are currently available, or RoonBridge is still initializing its audio outputs. Make sure your xCORE USB Audio output is enabled under <strong>Roon &rarr; Settings &rarr; Audio</strong>.
+          </div>
+        {{else if .Core}}
+          <div class="pill warn" style="margin-bottom:4px;">
+            <span class="pill-dot"></span>
+            <span>Connected to {{.Core.DisplayName}} ({{.Core.Host}}:{{.Core.Port}})</span>
+          </div>
+          <div class="empty-title">Authorize Extension in Roon</div>
+          <div class="empty-desc">
+            Found <strong>{{.Core.DisplayName}}</strong> (v{{.Core.DisplayVersion}}) at <code>{{.Core.Host}}:{{.Core.Port}}</code>.<br><br>
+            To grant transport &amp; player access, open your Roon app, go to <strong>Settings &rarr; Extensions</strong>, and click <strong>Enable</strong> next to <strong>Roon Web Player</strong>.
+          </div>
+        {{else}}
+          <div class="empty-title">Searching for Roon Core...</div>
+          <div class="empty-desc">
+            Discovering Roon Core on your network via SOOD UDP multicast. Make sure your Roon Core is powered on and reachable on the network.
+          </div>
+        {{end}}
+      </section>
+    {{end}}
+  </main>
+</div>
+
+{{if .IsPartial}}
+  {{template "queue" .}}
+{{end}}
+{{end}}
